@@ -135,7 +135,8 @@ const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 
 String formatDate(DateTime d, [DateTime? now]) {
   now ??= DateTime.now();
   final midnight = DateTime(now.year, now.month, now.day);
-  if (!d.isBefore(midnight) && !d.isAfter(now)) return 'Today, ${'${d.hour}'.padLeft(2, '0')}:${'${d.minute}'.padLeft(2, '0')}';
+  // Until midnight, not until now: the clock of the server may be a little ahead.
+  if (!d.isBefore(midnight) && d.isBefore(DateTime(now.year, now.month, now.day + 1))) return 'Today, ${'${d.hour}'.padLeft(2, '0')}:${'${d.minute}'.padLeft(2, '0')}';
   if (d.isBefore(midnight) && !d.isBefore(DateTime(now.year, now.month, now.day - 1))) return 'Yesterday';
   return '${d.day} ${_months[d.month - 1]}${d.year == now.year ? '' : ' ${d.year}'}';
 }
