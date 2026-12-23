@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
@@ -19,7 +20,11 @@ class ViewerRoute extends PageRouteBuilder<void> {
         opaque: false, // the list shows behind it while it is dragged away
         transitionDuration: const Duration(milliseconds: 180),
         reverseTransitionDuration: const Duration(milliseconds: 150),
-        pageBuilder: (_, _, _) => Theme(data: _dark, child: ViewerScreen(first, list)), // dark, like on the website
+        pageBuilder: (context, _, _) => MediaQuery(
+          // Android calls 8 pixels a swipe already, too few for the second finger of a pinch to land in time.
+          data: MediaQuery.of(context).copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: kTouchSlop)),
+          child: Theme(data: _dark, child: ViewerScreen(first, list)), // dark, like on the website
+        ),
         transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
       );
 }
@@ -43,6 +48,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
   late final _pages = PageController(initialPage: _at);
   bool _bars = true;
   bool _zoomed = false;
+  int _fingers = 0;
+  bool _pinching = false;
+  bool _closing = false;
 
   @override
   void initState() {
@@ -68,6 +76,13 @@ class _ViewerScreenState extends State<ViewerScreen> {
     if (fresh.isNotEmpty) setState(() => _files.addAll(fresh));
   }
 
+  /// Swiping and closing would win from the zoom, so they stop from the second finger until all are lifted.
+  void _finger(int change) {
+    _fingers += change;
+    final pinching = _fingers > 0 && (_pinching || _fingers > 1 && !_closing);
+    if (pinching != _pinching) setState(() => _pinching = pinching);
+  }
+
   @override
   Widget build(BuildContext context) {
     final f = _files[_at];
@@ -76,57 +91,63 @@ class _ViewerScreenState extends State<ViewerScreen> {
       value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent, systemNavigationBarContrastEnforced: false),
       child: Dismissible(
         key: const ValueKey('viewer'),
-        direction: _zoomed ? DismissDirection.none : DismissDirection.down,
+        direction: _zoomed || _pinching ? DismissDirection.none : DismissDirection.down,
+        onUpdate: (d) => _closing = d.progress > 0,
         onDismissed: (_) => Navigator.pop(context),
         child: Scaffold(
           backgroundColor: const Color(0xff161616),
-          body: Stack(
-            children: [
-              PageView.builder(
-                controller: _pages,
-                physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
-                itemCount: _files.length,
-                onPageChanged: (i) {
-                  setState(() {
-                    _at = i;
-                    _bars = true;
-                  });
-                  _nearEnd();
-                },
-                itemBuilder: (_, i) {
-                  final item = _files[i];
-                  void tap() => setState(() => _bars = !_bars);
-                  void zoom(bool z) => z == _zoomed ? null : setState(() => _zoomed = z);
-                  final key = ValueKey(item.id);
-                  if (item.kind == Kind.image && extOf(item.name) != 'svg') return _Photo(item, key: key, onTap: tap, onZoom: zoom);
-                  if (item.kind == Kind.video || item.kind == Kind.audio) return _Player(item, key: key, current: i == _at, bars: _bars, onTap: tap);
-                  return Padding(
-                    key: key,
-                    padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 56),
-                    child: isPdf(item) || isText(item) ? DocumentPage(item, onZoom: zoom) : OtherFile(item),
-                  );
-                },
-              ),
-              IgnorePointer(
-                ignoring: !_bars,
-                child: AnimatedOpacity(
-                  opacity: _bars ? 1 : 0,
-                  duration: const Duration(milliseconds: 150),
-                  child: Container(
-                    decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xb3000000), Color(0x00000000)])),
-                    padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 8, 8, 20),
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500))),
-                        IconAction(Ph.downloadSimple, 'Download', color: white, onTap: () => downloadItem(context, f)),
-                        const SizedBox(width: 4),
-                        IconAction(Ph.x, 'Close', color: white, onTap: () => Navigator.pop(context)),
-                      ],
+          body: Listener(
+            onPointerDown: (_) => _finger(1),
+            onPointerUp: (_) => _finger(-1),
+            onPointerCancel: (_) => _finger(-1),
+            child: Stack(
+              children: [
+                PageView.builder(
+                  controller: _pages,
+                  physics: _zoomed || _pinching ? const NeverScrollableScrollPhysics() : null,
+                  itemCount: _files.length,
+                  onPageChanged: (i) {
+                    setState(() {
+                      _at = i;
+                      _bars = true;
+                    });
+                    _nearEnd();
+                  },
+                  itemBuilder: (_, i) {
+                    final item = _files[i];
+                    void tap() => setState(() => _bars = !_bars);
+                    void zoom(bool z) => z == _zoomed ? null : setState(() => _zoomed = z);
+                    final key = ValueKey(item.id);
+                    if (item.kind == Kind.image && extOf(item.name) != 'svg') return _Photo(item, key: key, onTap: tap, onZoom: zoom);
+                    if (item.kind == Kind.video || item.kind == Kind.audio) return _Player(item, key: key, current: i == _at, bars: _bars, onTap: tap);
+                    return Padding(
+                      key: key,
+                      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 56),
+                      child: isPdf(item) || isText(item) ? DocumentPage(item, onZoom: zoom) : OtherFile(item),
+                    );
+                  },
+                ),
+                IgnorePointer(
+                  ignoring: !_bars,
+                  child: AnimatedOpacity(
+                    opacity: _bars ? 1 : 0,
+                    duration: const Duration(milliseconds: 150),
+                    child: Container(
+                      decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xb3000000), Color(0x00000000)])),
+                      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 8, 8, 20),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500))),
+                          IconAction(Ph.downloadSimple, 'Download', color: white, onTap: () => downloadItem(context, f)),
+                          const SizedBox(width: 4),
+                          IconAction(Ph.x, 'Close', color: white, onTap: () => Navigator.pop(context)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
