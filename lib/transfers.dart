@@ -31,6 +31,9 @@ class Transfers extends ChangeNotifier {
   /// Cloudflare refuses bodies above 100 MB and slow requests, so files go up in parts.
   static const _partBytes = 20 * 1024 * 1024;
 
+  /// After a part got stuck: on a connection that keeps dropping only small parts arrive.
+  static const _smallPartBytes = 2 * 1024 * 1024;
+
   /// Newest last.
   final List<Transfer> all = [];
   bool get busy => all.any((t) => t.open);
@@ -130,8 +133,9 @@ class Transfers extends ChangeNotifier {
     Uri url(int offset) => api.uploadUrl(into, t.name, size: size, offset: offset, id: id, overwrite: overwrite);
     if (size == 0) return api.uploadEmpty(url(0));
 
-    for (var offset = 0; offset < size; offset += _partBytes) {
-      final end = min(offset + _partBytes, size);
+    var part = _partBytes;
+    for (var offset = 0; offset < size;) {
+      final end = min(offset + part, size);
       final result = await FileDownloader().upload(
         UriUploadTask(
           url: '${url(offset)}',
@@ -142,16 +146,21 @@ class Transfers extends ChangeNotifier {
           post: 'binary',
           headers: {...api.headers, 'Range': 'bytes=$offset-${end - 1}'},
           group: 'upload',
-          retries: 5,
+          retries: part == _partBytes ? 2 : 5,
           updates: Updates.statusAndProgress,
         ),
         onProgress: (p) => p >= 0 ? _update(t, progress: (offset + p * (end - offset)) / size) : null,
       );
-      if (result.status != TaskStatus.complete) {
-        // The last part arrived but its answer got lost: the file is there.
-        if (end == size && await api.sizeAt(into, t.name).catchError((_) => null) == size) return;
-        throw _problem(result);
+      if (result.status == TaskStatus.complete) {
+        offset = end;
+        continue;
       }
+      // The last part arrived but its answer got lost: the file is there. Not when replacing,
+      // then it may be the old file.
+      if (!overwrite && end == size && await api.sizeAt(into, t.name).catchError((_) => null) == size) return;
+      final problem = _problem(result);
+      if (!problem.isDown || part == _smallPartBytes) throw problem;
+      part = _smallPartBytes; // the same place again
     }
   }
 
