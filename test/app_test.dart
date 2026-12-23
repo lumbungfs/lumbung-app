@@ -46,6 +46,7 @@ void main() {
     expect([formatSize(0), formatSize(1536), formatSize(1024 * 1024 * 150)], ['0 B', '1.5 KB', '150 MB']);
     final now = DateTime(2026, 1, 1, 9);
     expect(formatDate(DateTime(2026, 1, 1, 8, 5), now), 'Today, 08:05');
+    expect(formatDate(now.add(const Duration(seconds: 2)), now), startsWith('Today'));
     expect(formatDate(DateTime(2025, 12, 31, 23), now), 'Yesterday');
     expect(formatDate(DateTime(2025, 12, 3), now), '3 Dec 2025');
     expect(hasTile(file('/a.jpg')), true);
