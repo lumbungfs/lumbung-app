@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'files.dart';
+import 'words.dart';
 
 enum TransferState { waiting, running, done, failed }
 
@@ -38,16 +39,32 @@ class Transfers extends ChangeNotifier {
   final List<Transfer> all = [];
   bool get busy => all.any((t) => t.open);
   List<Transfer> get failed => [for (final t in all) if (t.state == TransferState.failed) t];
+
+  /// Whether the card at the bottom of every page is there.
+  bool get shown => busy || failed.isNotEmpty;
   bool _ready = false;
 
   Future<void> _prepare() async {
-    if (_ready) return;
-    _ready = true;
-    // Asked at the first transfer, when it is clear what it is for. Everything also works without.
-    await FileDownloader().permissions.request(PermissionType.notifications);
+    if (!_ready) {
+      _ready = true;
+      // Asked at the first transfer, when it is clear what it is for. Everything also works without.
+      await FileDownloader().permissions.request(PermissionType.notifications);
+    }
+    // Every time, the language may have changed.
     FileDownloader()
-      ..configureNotificationForGroup('upload', running: const TaskNotification('Uploading', '{displayName}'))
-      ..configureNotificationForGroup('download', running: const TaskNotification('Downloading', '{displayName}'), progressBar: true);
+      ..configureNotificationForGroup('upload', running: TaskNotification(tr('Uploading'), '{displayName}'))
+      ..configureNotificationForGroup('download', running: TaskNotification(tr('Downloading'), '{displayName}'), progressBar: true);
+  }
+
+  /// For logging out: ends what is running and forgets the rest.
+  void stop() {
+    if (busy) {
+      for (final group in ['upload', 'download']) {
+        FileDownloader().cancelAll(group: group).ignore();
+      }
+    }
+    all.clear();
+    notifyListeners();
   }
 
   void clear() {
@@ -76,13 +93,14 @@ class Transfers extends ChangeNotifier {
   }
 
   Future<bool> _run(Transfer t, Future<void> Function() work) async {
+    if (!all.contains(t)) return false; // stopped
     _update(t, state: TransferState.running, progress: 0, problem: '');
     try {
       await work();
       _update(t, state: TransferState.done, progress: 1);
       return true;
     } catch (e) {
-      _update(t, state: TransferState.failed, problem: e is ApiError ? e.message : 'Something went wrong');
+      _update(t, state: TransferState.failed, problem: e is ApiError ? e.message : tr('Something went wrong'));
       if (e is! ApiError) debugPrint('transfer: $e');
       return false;
     }
@@ -135,6 +153,7 @@ class Transfers extends ChangeNotifier {
 
     var part = _partBytes;
     for (var offset = 0; offset < size;) {
+      if (!all.contains(t)) throw const ApiError(400, 'Cancelled');
       final end = min(offset + part, size);
       final result = await FileDownloader().upload(
         UriUploadTask(
@@ -200,7 +219,7 @@ class Transfers extends ChangeNotifier {
     409 => const ApiError(409, 'A file with this name already exists'),
     507 => const ApiError(507, 'The disk on the server is full'),
     null => const ApiError(0, 'Connection lost'),
-    final code => ApiError(code, 'The server refused it ($code)'),
+    final code => ApiError(code, 'The server refused it ({})'),
   };
 
   static Future<bool> openInOtherApp(String path) => FileDownloader().openFile(filePath: path);
