@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/menu_drawer.dart';
 import '../widgets/tiles.dart';
+import '../words.dart';
 
 /// Every page with files, like the website's folder page: a folder, a [Collection], or with
 /// neither the storages. Typing in the search box turns it into search results.
@@ -38,13 +39,16 @@ class _FilesScreenState extends State<FilesScreen> {
   bool get _isHome => widget.place == null && widget.collection == null;
   bool get _showPath => widget.place == null || _q.isNotEmpty;
 
+  /// By name or size it would not be what is recent.
+  bool get _isRecent => widget.collection == Collection.recent;
+
   /// Photos are only pictures, without names.
   bool get _isGallery => widget.collection == Collection.image && _q.isEmpty;
 
   @override
   void initState() {
     super.initState();
-    if (!_isHome) _open(Query(place: widget.place, kind: widget.collection?.kind, sort: _session.sort), pageSize: _isGallery ? 60 : 25);
+    if (!_isHome) _open(Query(place: widget.place, kind: widget.collection?.kind, sort: _isRecent ? Sort.newest : _session.sort), pageSize: _isGallery ? 60 : 25);
   }
 
   @override
@@ -127,7 +131,7 @@ class _FilesScreenState extends State<FilesScreen> {
 
   Future<void> _pickType(BuildContext anchor) async {
     final now = _list!.query.kind;
-    final picked = await openMenu<Object>(anchor, [const Choice('', 'All types'), for (final MapEntry(:key, :value) in _types.entries) Choice(key, value)], current: now ?? '');
+    final picked = await openMenu<Object>(anchor, [Choice('', tr('All types')), for (final MapEntry(:key, :value) in _types.entries) Choice(key, tr(value))], current: now ?? '');
     if (!mounted || picked == null || picked == (now ?? '')) return;
     _list!.query = _list!.query.copyWith(kind: () => picked is Kind ? picked : null);
   }
@@ -142,8 +146,8 @@ class _FilesScreenState extends State<FilesScreen> {
   Future<void> _add(BuildContext anchor) async {
     FocusScope.of(context).unfocus();
     final run = await openMenu<void Function(BuildContext, Place)>(anchor, [
-      const Choice(uploadInto, 'Upload files', icon: Ph.uploadSimple),
-      const Choice(newFolder, 'New folder', icon: Ph.folderPlus),
+      Choice(uploadInto, tr('Upload files'), icon: Ph.uploadSimple),
+      Choice(newFolder, tr('New folder'), icon: Ph.folderPlus),
     ]);
     if (mounted) run?.call(context, widget.place!);
   }
@@ -179,15 +183,19 @@ class _FilesScreenState extends State<FilesScreen> {
                             if (n.metrics.axis == Axis.vertical && n.metrics.extentAfter < 1200) list?.more();
                             return false;
                           },
-                          child: CustomScrollView(
-                            key: ValueKey((_q, list?.query.kind, list?.query.sort)), // another list starts at its top
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                            slivers: [
-                              SliverToBoxAdapter(child: _heading(context, session)),
-                              if (list == null) ..._storages(context, session) else ..._files(context, session, list),
-                              SliverToBoxAdapter(child: SizedBox(height: 96 + MediaQuery.paddingOf(context).bottom)),
-                            ],
+                          // Rows draw their lines on this, so they are cut off at its edge.
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: CustomScrollView(
+                              key: ValueKey((_q, list?.query.kind, list?.query.sort)), // another list starts at its top
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                              slivers: [
+                                SliverToBoxAdapter(child: _heading(context, session)),
+                                if (list == null) ..._storages(context, session) else ..._files(context, session, list),
+                                SliverToBoxAdapter(child: SizedBox(height: 96 + MediaQuery.paddingOf(context).bottom)),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -210,9 +218,9 @@ class _FilesScreenState extends State<FilesScreen> {
       child: Row(
         children: [
           if (widget.place?.isRoot ?? true)
-            Builder(builder: (context) => IconAction(Ph.list, 'Open menu', onTap: () => Scaffold.of(context).openDrawer()))
+            Builder(builder: (context) => IconAction(Ph.list, tr('Open menu'), onTap: () => Scaffold.of(context).openDrawer()))
           else
-            IconAction(Ph.arrowLeft, 'Back', onTap: () => Navigator.pop(context)),
+            IconAction(Ph.arrowLeft, tr('Back'), onTap: () => Navigator.pop(context)),
           const SizedBox(width: 6),
           Expanded(
             child: Container(
@@ -231,7 +239,7 @@ class _FilesScreenState extends State<FilesScreen> {
                       textInputAction: TextInputAction.search,
                       style: const TextStyle(fontSize: 14),
                       decoration: InputDecoration(
-                        hintText: 'Search',
+                        hintText: tr('Search'),
                         hintStyle: TextStyle(fontSize: 14, color: look.mute),
                         contentPadding: EdgeInsets.zero,
                         enabledBorder: InputBorder.none, // the grey box around it is the field
@@ -239,7 +247,7 @@ class _FilesScreenState extends State<FilesScreen> {
                       ),
                     ),
                   ),
-                  if (_text.text.isNotEmpty) IconAction(Ph.x, 'Clear search', size: 15, onTap: _clear) else const SizedBox(width: 12),
+                  if (_text.text.isNotEmpty) IconAction(Ph.x, tr('Clear search'), size: 15, onTap: _clear) else const SizedBox(width: 12),
                 ],
               ),
             ),
@@ -250,7 +258,7 @@ class _FilesScreenState extends State<FilesScreen> {
               builder: (context) => FilledButton(
                 onPressed: () => _add(context),
                 style: FilledButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                child: const Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [Icon(Ph.plusBold, size: 16), Text('Add')]),
+                child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [Icon(Ph.plusBold, size: 16), Text(tr('Add'))]),
               ),
             ),
           ],
@@ -272,14 +280,14 @@ class _FilesScreenState extends State<FilesScreen> {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text(widget.collection?.label ?? widget.place?.name ?? 'Storage', maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
+                child: Text(widget.collection?.label ?? widget.place?.name ?? tr('Storage'), maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
               ),
             ),
             if (list != null) ...[
-              if (widget.collection?.kind == null) _MenuButton(Ph.funnelSimple, 'Show only', _pickType, on: list.query.kind != null),
-              _MenuButton(Ph.arrowsDownUp, 'Sort', _pickSort),
+              if (widget.collection?.kind == null) _MenuButton(Ph.funnelSimple, tr('Show only'), _pickType, on: list.query.kind != null),
+              if (!_isRecent) _MenuButton(Ph.arrowsDownUp, tr('Sort'), _pickSort),
               if (!_isGallery)
-                IconAction(session.grid ? Ph.listBullets : Ph.squaresFour, session.grid ? 'Show as list' : 'Show as grid', onTap: () => session.grid = !session.grid),
+                IconAction(session.grid ? Ph.listBullets : Ph.squaresFour, session.grid ? tr('Show as list') : tr('Show as grid'), onTap: () => session.grid = !session.grid),
             ],
           ],
         ),
@@ -292,7 +300,7 @@ class _FilesScreenState extends State<FilesScreen> {
     if (storages == null) return [if (session.storagesError != null) SliverToBoxAdapter(child: LoadError(session.storagesError!, retry: session.loadStorages))];
     return [
       if (session.storagesError != null) SliverToBoxAdapter(child: _Notice(session.storagesError!, session.loadStorages)),
-      if (storages.isEmpty) const SliverToBoxAdapter(child: Message('The server has no storage yet')),
+      if (storages.isEmpty) SliverToBoxAdapter(child: Message(tr('The server has no storage yet'))),
       SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         sliver: SliverList.separated(
@@ -345,8 +353,8 @@ class _FilesScreenState extends State<FilesScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: 12,
               children: [
-                Text('Could not load more files.', style: TextStyle(color: context.look.mute)),
-                OutlinedButton(onPressed: list.more, child: const Text('Try again')),
+                Text(tr('Could not load more files.'), style: TextStyle(color: context.look.mute)),
+                OutlinedButton(onPressed: list.more, child: Text(tr('Try again'))),
               ],
             ),
           ),
@@ -355,9 +363,9 @@ class _FilesScreenState extends State<FilesScreen> {
   }
 
   Widget _empty(FileListModel list) {
-    if (_q.isNotEmpty) return const Message('Nothing found');
-    if (list.query.kind != null || widget.collection != null) return const Message('Nothing here');
-    return const Message('This folder is empty');
+    if (_q.isNotEmpty) return Message(tr('Nothing found'));
+    if (list.query.kind != null || widget.collection != null) return Message(tr('Nothing here'));
+    return Message(tr('This folder is empty'));
   }
 
   Widget _gallery(BuildContext context, List<FileItem> items) {
@@ -441,11 +449,11 @@ class _Notice extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            error is ApiError ? (error as ApiError).message : 'Something went wrong',
+            error is ApiError ? (error as ApiError).message : tr('Something went wrong'),
             style: TextStyle(color: context.look.danger),
           ),
         ),
-        TextButton(onPressed: retry, style: TextButton.styleFrom(foregroundColor: context.look.danger), child: const Text('Try again')),
+        TextButton(onPressed: retry, style: TextButton.styleFrom(foregroundColor: context.look.danger), child: Text(tr('Try again'))),
       ],
     ),
   );
