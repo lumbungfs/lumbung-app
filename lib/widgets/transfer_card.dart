@@ -4,6 +4,7 @@ import '../actions.dart';
 import '../icons.dart';
 import '../theme.dart';
 import '../transfers.dart';
+import '../words.dart';
 
 /// Floats at the bottom of every page while something is uploaded or downloaded, or when it failed.
 class WithTransferCard extends StatelessWidget {
@@ -21,7 +22,7 @@ class WithTransferCard extends StatelessWidget {
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 160),
           child: switch (TransferScope.watch(context)) {
-            final t when t.busy || t.failed.isNotEmpty => _Card(t),
+            final t when t.shown => _Card(t),
             _ => const SizedBox.shrink(),
           },
         ),
@@ -62,7 +63,7 @@ class _Card extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   LinearProgressIndicator(value: now.progress, minHeight: 4, borderRadius: BorderRadius.circular(2), backgroundColor: look.hover),
-                  if (waiting > 0) Padding(padding: const EdgeInsets.only(top: 8), child: Text('$waiting more waiting', style: text.bodySmall)),
+                  if (waiting > 0) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('{} more waiting', [waiting]), style: text.bodySmall)),
                 ],
               )
             : Row(
@@ -70,15 +71,15 @@ class _Card extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '${failed.first.isUpload ? 'Not uploaded' : 'Not downloaded'}: ${failed.first.name} (${failed.first.problem})${failed.length > 1 ? ' and ${failed.length - 1} more' : ''}',
+                      tr(failed.first.isUpload ? 'Not uploaded: {} ({})' : 'Not downloaded: {} ({})', [failed.first.name, failed.first.problem]) + (failed.length > 1 ? tr(' and {} more', [failed.length - 1]) : ''),
                       maxLines: 4,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: look.danger),
                     ),
                   ),
-                  TextButton(onPressed: transfers.again, child: const Text('Try again')),
+                  TextButton(onPressed: transfers.again, child: Text(tr('Try again'))),
                   // No tooltip here: this card is above the pages, where tooltips do not work.
-                  Semantics(label: 'Dismiss', child: IconButton(onPressed: transfers.clear, icon: const Icon(Ph.x, size: 18))),
+                  Semantics(label: tr('Dismiss'), child: IconButton(onPressed: transfers.clear, icon: const Icon(Ph.x, size: 18))),
                 ],
               ),
       ),
