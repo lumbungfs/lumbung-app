@@ -7,6 +7,7 @@ import '../files.dart';
 import '../icons.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../words.dart';
 import 'common.dart';
 import 'file_icon.dart';
 
@@ -67,7 +68,7 @@ class _Dots extends StatelessWidget {
   final FileMenu onMenu;
 
   @override
-  Widget build(BuildContext context) => IconAction(Ph.dotsThreeBold, 'Actions for ${item.name}', onTap: () => onMenu(item, context));
+  Widget build(BuildContext context) => IconAction(Ph.dotsThreeBold, tr('Actions for {}', [item.name]), onTap: () => onMenu(item, context));
 }
 
 class _Names extends StatelessWidget {
