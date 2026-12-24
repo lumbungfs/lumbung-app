@@ -2,6 +2,8 @@
 
 Android app for [lumbung-api](https://github.com/lumbungfs/lumbung-api), made with Flutter. It does what [lumbung-web](https://github.com/lumbungfs/lumbung-web) does: open, search, upload, download, rename and delete the files on your own server.
 
+How to set up the server: https://lumbungfs.rynds.my.id
+
 ## Install
 
 Download the APK from [Releases](https://github.com/lumbungfs/lumbung-app/releases/latest) and open it on the phone. Most phones need `arm64-v8a`, older ones `armeabi-v7a`. Android 8 or newer.
