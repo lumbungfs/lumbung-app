@@ -11,6 +11,7 @@ import '../icons.dart';
 import '../session.dart';
 import '../transfers.dart';
 import '../widgets/file_icon.dart';
+import '../words.dart';
 
 const _channel = MethodChannel('lumbung/files');
 const _text = {'txt', 'md', 'csv', 'log', 'json', 'yml', 'yaml', 'xml', 'html', 'css', 'js', 'ts', 'tsx', 'jsx', 'svelte', 'py', 'go', 'sh', 'sql', 'ini', 'conf'};
@@ -58,7 +59,7 @@ class _DocumentPageState extends State<DocumentPage> {
   Widget build(BuildContext context) => FutureBuilder(
     future: _content,
     builder: (context, content) {
-      if (content.hasError) return OtherFile(widget.item, problem: 'Could not show this file here.');
+      if (content.hasError) return OtherFile(widget.item, problem: tr('Could not show this file here.'));
       if (!content.hasData) return Center(child: ProgressRing(_progress));
       return InteractiveViewer(transformationController: _view, maxScale: 5, child: content.data!);
     },
@@ -121,7 +122,7 @@ class _PdfPageState extends State<_PdfPage> {
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: _picture,
-    builder: (_, picture) => picture.data == null ? const SizedBox.expand() : Image.memory(picture.data!, fit: BoxFit.fill, semanticLabel: 'Page ${widget.index + 1}'),
+    builder: (_, picture) => picture.data == null ? const SizedBox.expand() : Image.memory(picture.data!, fit: BoxFit.fill, semanticLabel: tr('Page {}', [widget.index + 1])),
   );
 }
 
@@ -154,9 +155,9 @@ class _OtherFileState extends State<OtherFile> {
     try {
       final file = await session.files.get(session.api!, widget.item, onProgress: (p) => mounted ? _progress.value = p : null);
       if (!mounted) return; // closed meanwhile
-      if (!await Transfers.openInOtherApp(file.path)) problem = 'No app on this phone can open this file.';
+      if (!await Transfers.openInOtherApp(file.path)) problem = tr('No app on this phone can open this file.');
     } catch (_) {
-      problem = 'Could not load this file.';
+      problem = tr('Could not load this file.');
     }
     if (!mounted) return;
     setState(() {
@@ -188,13 +189,13 @@ class _OtherFileState extends State<OtherFile> {
                 onPressed: () => downloadItem(context, f),
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xffececec), foregroundColor: const Color(0xff1b1b1b), minimumSize: const Size.fromHeight(44)),
                 icon: const Icon(Ph.downloadSimple, size: 18),
-                label: const Text('Download'),
+                label: Text(tr('Download')),
               ),
               const SizedBox(height: 6),
               OutlinedButton(
                 onPressed: _busy ? null : _elsewhere,
                 style: OutlinedButton.styleFrom(foregroundColor: white, side: const BorderSide(color: Color(0xff505050)), minimumSize: const Size.fromHeight(44)),
-                child: _busy ? ProgressRing(_progress, size: 18) : const Text('Open with another app'),
+                child: _busy ? ProgressRing(_progress, size: 18) : Text(tr('Open with another app')),
               ),
             ],
           ),
