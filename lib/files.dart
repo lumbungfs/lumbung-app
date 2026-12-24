@@ -1,5 +1,7 @@
 // What a file is and how it is named on screen. Mirrors src/lib/data.ts and format.ts of lumbung-web.
 
+import 'words.dart';
+
 enum Kind { folder, image, video, audio, document, archive, code, file }
 
 /// Lists from every storage, as in the menu.
@@ -10,8 +12,9 @@ enum Collection {
   audio('Music', Kind.audio),
   document('Documents', Kind.document);
 
-  const Collection(this.label, this.kind);
-  final String label;
+  const Collection(this._label, this.kind);
+  final String _label;
+  String get label => tr(_label);
   final Kind? kind;
 }
 
@@ -22,11 +25,12 @@ enum Sort {
   nameDesc('name-desc', 'Name Z to A'),
   size('size', 'Largest first');
 
-  const Sort(this.code, this.label);
+  const Sort(this.code, this._label);
 
   /// What the API calls it.
   final String code;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 }
 
 const _extensions = {
@@ -114,7 +118,7 @@ bool hasTile(FileItem f) => f.kind == Kind.video || (f.kind == Kind.image && ext
 /// What is wrong with a new name, if anything.
 String? nameProblem(String n) {
   final bad = n.isEmpty || n.length > 255 || n == '.' || n == '..' || n.contains(RegExp(r'[\\/\x00-\x1f]'));
-  return bad ? 'Use a name without slashes.' : null;
+  return bad ? tr('Use a name without slashes.') : null;
 }
 
 /// 1536 → "1.5 KB"
@@ -136,7 +140,7 @@ String formatDate(DateTime d, [DateTime? now]) {
   now ??= DateTime.now();
   final midnight = DateTime(now.year, now.month, now.day);
   // Until midnight, not until now: the clock of the server may be a little ahead.
-  if (!d.isBefore(midnight) && d.isBefore(DateTime(now.year, now.month, now.day + 1))) return 'Today, ${'${d.hour}'.padLeft(2, '0')}:${'${d.minute}'.padLeft(2, '0')}';
-  if (d.isBefore(midnight) && !d.isBefore(DateTime(now.year, now.month, now.day - 1))) return 'Yesterday';
-  return '${d.day} ${_months[d.month - 1]}${d.year == now.year ? '' : ' ${d.year}'}';
+  if (!d.isBefore(midnight) && d.isBefore(DateTime(now.year, now.month, now.day + 1))) return tr('Today, {}', ['${'${d.hour}'.padLeft(2, '0')}:${'${d.minute}'.padLeft(2, '0')}']);
+  if (d.isBefore(midnight) && !d.isBefore(DateTime(now.year, now.month, now.day - 1))) return tr('Yesterday');
+  return '${d.day} ${tr(_months[d.month - 1])}${d.year == now.year ? '' : ' ${d.year}'}';
 }
