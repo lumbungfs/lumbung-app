@@ -6,6 +6,7 @@ import '../session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/file_icon.dart';
+import '../words.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -31,10 +32,15 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  void _switchLanguage() {
+    setState(() => _addressProblem = _passwordProblem = null); // still in the old language
+    _session.switchLanguage();
+  }
+
   Future<void> _login() async {
     setState(() {
-      _addressProblem = _address.text.trim().isEmpty ? 'Enter the address of your server.' : null;
-      _passwordProblem = _password.text.isEmpty ? 'Enter your password.' : null;
+      _addressProblem = _address.text.trim().isEmpty ? tr('Enter the address of your server.') : null;
+      _passwordProblem = _password.text.isEmpty ? tr('Enter your password.') : null;
     });
     if (_busy || _addressProblem != null || _passwordProblem != null) return;
     setState(() => _busy = true);
@@ -47,7 +53,7 @@ class _LoginScreenState extends State<LoginScreen> {
         if (e.status == 401 || e.status == 429) {
           _passwordProblem = e.message;
         } else {
-          _addressProblem = e.isDown ? '${e.message}. Check the address, and that your server is on.' : e.message;
+          _addressProblem = e.isDown ? tr('{}. Check the address, and that your server is on.', [e.message]) : e.message;
         }
       });
     }
@@ -62,7 +68,18 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(padding: EdgeInsets.fromLTRB(24, 24, 24, 0), child: Logo()),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(24, 12, 12, 0),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Logo(),
+                  TextButton.icon(onPressed: _switchLanguage, icon: const Icon(Ph.translate, size: 18), label: Text(_session.otherLanguage)),
+                ],
+              ),
+            ),
             Expanded(
               child: Center(
                 child: SingleChildScrollView(
@@ -73,10 +90,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text('Log in to your storage', style: Theme.of(context).textTheme.headlineSmall),
-                          if (_session.notice.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_session.notice, style: TextStyle(color: context.look.mute))),
+                          Text(tr('Log in to your storage'), style: Theme.of(context).textTheme.headlineSmall),
+                          if (_session.notice.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr(_session.notice), style: TextStyle(color: context.look.mute))),
                           const SizedBox(height: 28),
-                          Text('Server address', style: label),
+                          Text(tr('Server address'), style: label),
                           const SizedBox(height: 6),
                           TextField(
                             controller: _address,
@@ -85,10 +102,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             autofillHints: const [AutofillHints.url],
                             textInputAction: TextInputAction.next,
                             style: const TextStyle(fontSize: 15),
-                            decoration: InputDecoration(hintText: 'api.example.com or 192.168.1.5', errorText: _addressProblem),
+                            decoration: InputDecoration(hintText: tr('{} or {}', ['api.example.com', '192.168.1.5']), errorText: _addressProblem),
                           ),
                           const SizedBox(height: 16),
-                          Text('Password', style: label),
+                          Text(tr('Password'), style: label),
                           const SizedBox(height: 6),
                           TextField(
                             controller: _password,
@@ -102,7 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             decoration: InputDecoration(
                               errorText: _passwordProblem,
                               suffixIconConstraints: const BoxConstraints(minWidth: 46),
-                              suffixIcon: IconAction(_hidden ? Ph.eye : Ph.eyeSlash, _hidden ? 'Show password' : 'Hide password', size: 18, onTap: () => setState(() => _hidden = !_hidden)),
+                              suffixIcon: IconAction(_hidden ? Ph.eye : Ph.eyeSlash, _hidden ? tr('Show password') : tr('Hide password'), size: 18, onTap: () => setState(() => _hidden = !_hidden)),
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -121,13 +138,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
                                     ),
                                   ),
-                                  Expanded(child: Transform.translate(offset: const Offset(-12, 0), child: const Text('Stay logged in for 7 days'))),
+                                  Expanded(child: Transform.translate(offset: const Offset(-12, 0), child: Text(tr('Stay logged in for 7 days')))),
                                 ],
                               ),
                             ),
                           ),
                           const SizedBox(height: 12),
-                          FilledButton(style: tall, onPressed: _busy ? null : _login, child: Text(_busy ? 'Logging in…' : 'Log in')),
+                          FilledButton(style: tall, onPressed: _busy ? null : _login, child: Text(_busy ? tr('Logging in…') : tr('Log in'))),
                         ],
                       ),
                     ),
