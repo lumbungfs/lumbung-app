@@ -12,6 +12,7 @@ import '../session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/file_icon.dart';
+import '../words.dart';
 import 'document.dart';
 
 class ViewerRoute extends PageRouteBuilder<void> {
@@ -92,6 +93,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
       child: Dismissible(
         key: const ValueKey('viewer'),
         direction: _zoomed || _pinching ? DismissDirection.none : DismissDirection.down,
+        dismissThresholds: const {DismissDirection.down: 0.2}, // of the screen, when it is not flicked
         onUpdate: (d) => _closing = d.progress > 0,
         onDismissed: (_) => Navigator.pop(context),
         child: Scaffold(
@@ -138,9 +140,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
                       child: Row(
                         children: [
                           Expanded(child: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500))),
-                          IconAction(Ph.downloadSimple, 'Download', color: white, onTap: () => downloadItem(context, f)),
+                          IconAction(Ph.downloadSimple, tr('Download'), color: white, onTap: () => downloadItem(context, f)),
                           const SizedBox(width: 4),
-                          IconAction(Ph.x, 'Close', color: white, onTap: () => Navigator.pop(context)),
+                          IconAction(Ph.x, tr('Close'), color: white, onTap: () => Navigator.pop(context)),
                         ],
                       ),
                     ),
@@ -218,7 +220,7 @@ class _PhotoState extends State<_Photo> with SingleTickerProviderStateMixin {
             fit: BoxFit.contain,
             semanticLabel: widget.item.name,
             frameBuilder: (_, child, frame, now) => now || frame != null ? child : const Center(child: SizedBox.square(dimension: 30, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white))),
-            errorBuilder: (_, _, _) => OtherFile(widget.item, problem: 'Could not play or show this file here.'),
+            errorBuilder: (_, _, _) => OtherFile(widget.item, problem: tr('Could not play or show this file here.')),
           ),
         ),
       ),
@@ -286,7 +288,7 @@ class _PlayerState extends State<_Player> {
   @override
   Widget build(BuildContext context) {
     final video = _video;
-    if (_broken) return OtherFile(widget.item, problem: 'Could not play or show this file here.');
+    if (_broken) return OtherFile(widget.item, problem: tr('Could not play or show this file here.'));
     if (video == null || !video.value.isInitialized) {
       return const Center(child: SizedBox.square(dimension: 30, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)));
     }
@@ -352,7 +354,7 @@ class _PlayerState extends State<_Player> {
 
   Widget _button(VideoPlayerValue v, VideoPlayerController video) => IconButton(
     onPressed: () => v.isPlaying ? video.pause() : video.play(),
-    tooltip: v.isPlaying ? 'Pause' : 'Play',
+    tooltip: v.isPlaying ? tr('Pause') : tr('Play'),
     style: IconButton.styleFrom(backgroundColor: const Color(0x80000000), fixedSize: const Size.square(64), shape: const CircleBorder()),
     icon: Icon(v.isPlaying ? Ph.pauseFill : Ph.playFill, size: 30, color: Colors.white),
   );
