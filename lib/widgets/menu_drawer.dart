@@ -5,6 +5,7 @@ import '../files.dart';
 import '../icons.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../words.dart';
 import 'file_icon.dart';
 
 /// The website's sidebar.
@@ -44,35 +45,51 @@ class MenuDrawer extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               Expanded(
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    for (final c in Collection.values)
-                      _Link(
-                        current: c == collection,
-                        icon: c == collection ? _icons[c]!.$2 : _icons[c]!.$1,
-                        label: c.label,
-                        onTap: () => openCollection(context, c),
+                // On a low screen everything scrolls, on others the last links are at the bottom.
+                child: CustomScrollView(
+                  slivers: [
+                    SliverList.list(
+                      children: [
+                        for (final c in Collection.values)
+                          _Link(
+                            current: c == collection,
+                            icon: c == collection ? _icons[c]!.$2 : _icons[c]!.$1,
+                            label: c.label,
+                            onTap: () => openCollection(context, c),
+                          ),
+                        Padding(padding: const EdgeInsets.fromLTRB(10, 24, 10, 6), child: Text(tr('Storage'), style: small.copyWith(fontSize: 13))),
+                        for (final s in session.storages ?? const <Storage>[])
+                          _Link(
+                            current: s.name == storage,
+                            icon: s.name == storage ? Ph.hardDriveFill : Ph.hardDrive,
+                            label: s.name.toUpperCase(),
+                            onTap: () => openStorage(context, s),
+                            below: StorageBar(s),
+                          ),
+                      ],
+                    ),
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 12),
+                          _Link(
+                            icon: context.isDark ? Ph.sun : Ph.moon,
+                            label: context.isDark ? tr('Light mode') : tr('Dark mode'),
+                            onTap: () => session.theme = context.isDark ? ThemeMode.light : ThemeMode.dark,
+                          ),
+                          _Link(icon: Ph.translate, label: session.otherLanguage, onTap: session.switchLanguage),
+                          _Link(icon: Ph.signOut, label: tr('Log out'), onTap: () => logOut(context)),
+                          // ponytail: room for the transfer card at its usual height, measure it if it ever grows.
+                          if (TransferScope.watch(context).shown) SizedBox(height: MediaQuery.textScalerOf(context).scale(120)),
+                        ],
                       ),
-                    Padding(padding: const EdgeInsets.fromLTRB(10, 24, 10, 6), child: Text('Storage', style: small.copyWith(fontSize: 13))),
-                    for (final s in session.storages ?? const <Storage>[])
-                      _Link(
-                        current: s.name == storage,
-                        icon: s.name == storage ? Ph.hardDriveFill : Ph.hardDrive,
-                        label: s.name.toUpperCase(),
-                        onTap: () => openStorage(context, s),
-                        below: StorageBar(s),
-                      ),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              _Link(
-                icon: context.isDark ? Ph.sun : Ph.moon,
-                label: context.isDark ? 'Light mode' : 'Dark mode',
-                onTap: () => session.theme = context.isDark ? ThemeMode.light : ThemeMode.dark,
-              ),
-              _Link(icon: Ph.signOut, label: 'Log out', onTap: session.logout),
             ],
           ),
         ),
@@ -151,7 +168,7 @@ class StorageBar extends StatelessWidget {
           backgroundColor: context.look.ink.withValues(alpha: 0.1),
         ),
         const SizedBox(height: 4),
-        Text('${formatSize(s.total - s.used)} free of ${formatSize(s.total)}', style: Theme.of(context).textTheme.bodySmall),
+        Text(tr('{} free of {}', [formatSize(s.total - s.used), formatSize(s.total)]), style: Theme.of(context).textTheme.bodySmall),
       ],
     );
   }
