@@ -105,11 +105,20 @@ void main() {
     }
     expect(failed, isEmpty);
 
-    // One finger still goes to the next photo, and down closes it.
+    // One finger still goes to the next photo, and down closes it: with a flick, or slowly over a quarter of the screen.
     await tester.fling(find.byType(PageView), const Offset(-250, 0), 1200);
     await settle();
     expect(tester.widget<PageView>(find.byType(PageView)).controller!.page, 2);
     await tester.fling(find.byType(PageView), const Offset(0, 500), 1500);
+    await settle();
+    expect(close(), findsNothing);
+    await settle();
+    await tester.tap(find.text('b.png'));
+    await settle();
+    await tester.timedDrag(find.byType(PageView), const Offset(0, 90), const Duration(milliseconds: 600));
+    await settle();
+    expect(close(), findsOneWidget);
+    await tester.timedDrag(find.byType(PageView), const Offset(0, 230), const Duration(milliseconds: 600));
     await settle();
     expect(close(), findsNothing);
 
