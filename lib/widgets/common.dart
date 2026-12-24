@@ -4,6 +4,7 @@ import '../api.dart';
 import '../icons.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../words.dart';
 
 /// A button with only an icon. [label] is read aloud and shown on a long press.
 class IconAction extends StatelessWidget {
@@ -45,7 +46,7 @@ void say(BuildContext context, String message, {SnackBarAction? action}) {
 void sayError(BuildContext context, String what, Object e) {
   if (!context.mounted) return;
   if (e is ApiError && e.loggedOut) return context.readSession.expired();
-  say(context, '$what: ${e is ApiError ? e.message : 'something went wrong'}');
+  say(context, '$what: ${e is ApiError ? e.message : tr('Something went wrong')}');
 }
 
 /// One line in a menu.
@@ -138,21 +139,21 @@ class _NameDialogState extends State<_NameDialog> {
       ),
     ),
     actions: [
-      OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
       FilledButton(onPressed: _done, child: Text(widget.ok)),
     ],
   );
 }
 
 /// A yes or no question. Closing it means no.
-Future<bool> confirm(BuildContext context, {required String title, required String message, required String ok, String cancel = 'Cancel', bool danger = false}) async =>
+Future<bool> confirm(BuildContext context, {required String title, required String message, required String ok, String? cancel, bool danger = false}) async =>
     await showDialog<bool>(
       context: context,
       builder: (context) => Box(
         title: title,
         body: Padding(padding: const EdgeInsets.only(top: 8), child: Text(message, style: TextStyle(color: context.look.mute))),
         actions: [
-          OutlinedButton(onPressed: () => Navigator.pop(context, false), child: Text(cancel)),
+          OutlinedButton(onPressed: () => Navigator.pop(context, false), child: Text(cancel ?? tr('Cancel'))),
           FilledButton(
             style: danger ? FilledButton.styleFrom(backgroundColor: const Color(0xffc22a1f), foregroundColor: Colors.white) : null,
             onPressed: () => Navigator.pop(context, true),
@@ -201,7 +202,7 @@ class Message extends StatelessWidget {
       children: [
         Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium!.copyWith(fontSize: 15)),
         if (text.isNotEmpty) ...[const SizedBox(height: 4), Text(text, textAlign: TextAlign.center, style: TextStyle(color: context.look.mute))],
-        if (retry != null) ...[const SizedBox(height: 20), FilledButton(onPressed: retry, child: const Text('Try again'))],
+        if (retry != null) ...[const SizedBox(height: 20), FilledButton(onPressed: retry, child: Text(tr('Try again')))],
       ],
     ),
   );
@@ -216,9 +217,9 @@ class LoadError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = error;
-    final what = e is ApiError ? e.message : 'The answer of the server makes no sense';
+    final what = e is ApiError ? e.message : tr('The answer of the server makes no sense');
     return e is ApiError && e.isDown
-        ? Message('Cannot open your files', text: '$what. Please check your server. Make sure it is on and has internet, then try again.', retry: retry)
-        : Message('Something went wrong', text: '$what.', retry: retry);
+        ? Message(tr('Cannot open your files'), text: tr('{}. Please check your server. Make sure it is on and has internet, then try again.', [what]), retry: retry)
+        : Message(tr('Something went wrong'), text: '$what.', retry: retry);
   }
 }
