@@ -18,6 +18,7 @@ abstract final class Ph {
   static const hardDrive = IconData(0xe29e, fontFamily: 'Phosphor');
   static const moon = IconData(0xe330, fontFamily: 'Phosphor');
   static const sun = IconData(0xe472, fontFamily: 'Phosphor');
+  static const translate = IconData(0xe4a2, fontFamily: 'Phosphor');
   static const signOut = IconData(0xe42a, fontFamily: 'Phosphor');
   static const squaresFour = IconData(0xe464, fontFamily: 'Phosphor');
   static const listBullets = IconData(0xe2f2, fontFamily: 'Phosphor');
