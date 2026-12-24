@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'api.dart';
 import 'cache.dart';
 import 'files.dart';
+import 'words.dart';
 
 /// Settings and login, kept in one small file only this app can read.
 class Session extends ChangeNotifier with WidgetsBindingObserver {
@@ -20,6 +21,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
       saved = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     } catch (_) {} // first start
     final s = Session._(file, cache, saved);
+    indonesian = saved['language'] == 'id';
     final token = saved['token'] as String?;
     if (token != null && s.address.isNotEmpty) s._start(token);
     WidgetsBinding.instance.addObserver(s);
@@ -55,6 +57,13 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
   set grid(bool v) => _set('grid', v);
   set sort(Sort v) => _set('sort', v.name);
   set theme(ThemeMode v) => _set('theme', v.name);
+
+  /// What the button for it says: the language it changes to, in that language.
+  String get otherLanguage => indonesian ? 'English' : 'Bahasa Indonesia';
+  void switchLanguage() {
+    indonesian = !indonesian;
+    _set('language', indonesian ? 'id' : null); // English unless chosen
+  }
 
   void _set(String key, Object? value) {
     value == null ? _saved.remove(key) : _saved[key] = value;
@@ -108,9 +117,9 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     if (api != null) _end('Please log in again.');
   }
 
-  /// Also forgets every list and file kept on the phone.
+  /// Also forgets every list and file kept on the phone. The server is not asked: it only clears
+  /// the website's cookie, and logging out has to work without a connection.
   Future<void> logout() async {
-    await api?.logout().catchError((_) {});
     _end('');
     await clearCache();
   }
