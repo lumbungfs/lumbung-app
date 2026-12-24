@@ -9,17 +9,19 @@ import 'screens/viewer.dart';
 import 'session.dart';
 import 'transfers.dart';
 import 'widgets/common.dart';
+import 'words.dart';
 
 // What can be done with a file, the same from every list.
 
 void openFolder(BuildContext context, Place place) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FilesScreen(place: place)));
 
-/// From the menu: a fresh start above the first page.
-void _start(BuildContext context, FilesScreen page) => Navigator.of(context).pushAndRemoveUntil(
-  MaterialPageRoute<void>(builder: (_) => page),
-  (r) => r.isFirst && !r.willHandlePopInternally,
-);
+/// From the menu: a fresh start above the first page. That one has to stay, it turns into the login page.
+void _start(BuildContext context, FilesScreen page) {
+  Scaffold.of(context).closeDrawer();
+  Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => page), (r) => r.isFirst);
+}
+
 void openCollection(BuildContext context, Collection c) => _start(context, FilesScreen(collection: c));
 void openStorage(BuildContext context, Storage s) => _start(context, FilesScreen(place: Place(s.name, '/')));
 
@@ -27,6 +29,14 @@ void openStorage(BuildContext context, Storage s) => _start(context, FilesScreen
 void openItem(BuildContext context, FileItem f, FileListModel list) {
   if (f.isFolder) return openFolder(context, f.place);
   Navigator.of(context).push(ViewerRoute(f, list));
+}
+
+Future<void> logOut(BuildContext context) async {
+  final session = context.readSession;
+  final transfers = TransferScope.of(context);
+  if (transfers.busy && !await confirm(context, title: tr('Log out now?'), message: tr('Files are still being uploaded or downloaded. They will stop.'), ok: tr('Log out'))) return;
+  transfers.stop();
+  await session.logout();
 }
 
 Future<void> downloadItem(BuildContext context, FileItem f) async {
@@ -38,8 +48,8 @@ Future<void> downloadItem(BuildContext context, FileItem f) async {
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: const Text('Saved to Download'),
-        action: SnackBarAction(label: 'Open', onPressed: () => Transfers.openInOtherApp(saved)),
+        content: Text(tr('Saved to Download')),
+        action: SnackBarAction(label: tr('Open'), onPressed: () => Transfers.openInOtherApp(saved)),
         persist: false,
       ),
     );
@@ -54,10 +64,10 @@ Future<void> uploadInto(BuildContext context, Place place) async {
         context.mounted &&
         await confirm(
           context,
-          title: '"$name" already exists',
-          message: 'Replace files that already exist?',
-          ok: 'Replace',
-          cancel: 'Skip',
+          title: tr('"{}" already exists', [name]),
+          message: tr('Replace files that already exist?'),
+          ok: tr('Replace'),
+          cancel: tr('Skip'),
         ),
   );
   if (arrived > 0) session.changes.value++;
@@ -76,35 +86,35 @@ Future<void> _change(BuildContext context, String what, Future<void> Function(Ap
 }
 
 Future<void> newFolder(BuildContext context, Place place) async {
-  final name = await askName(context, title: 'New folder', value: 'Untitled folder', ok: 'Create', check: nameProblem);
-  if (name != null && context.mounted) await _change(context, 'Could not create "$name"', (api) => api.addFolder(place, name));
+  final name = await askName(context, title: tr('New folder'), value: tr('Untitled folder'), ok: tr('Create'), check: nameProblem);
+  if (name != null && context.mounted) await _change(context, tr('Could not create "{}"', [name]), (api) => api.addFolder(place, name));
 }
 
 Future<void> _rename(BuildContext context, FileItem f) async {
-  final name = await askName(context, title: 'Rename', value: f.name, ok: 'Rename', check: nameProblem);
-  if (name != null && name != f.name && context.mounted) await _change(context, 'Could not rename "${f.name}"', (api) => api.rename(f, name));
+  final name = await askName(context, title: tr('Rename'), value: f.name, ok: tr('Rename'), check: nameProblem);
+  if (name != null && name != f.name && context.mounted) await _change(context, tr('Could not rename "{}"', [f.name]), (api) => api.rename(f, name));
 }
 
 Future<void> _delete(BuildContext context, FileItem f) async {
   final sure = await confirm(
     context,
-    title: 'Delete "${f.name}"?',
-    message: '${f.isFolder ? 'Everything inside the folder is deleted too. ' : ''}This cannot be undone.',
-    ok: 'Delete',
+    title: tr('Delete "{}"?', [f.name]),
+    message: f.isFolder ? tr('Everything inside the folder is deleted too. This cannot be undone.') : tr('This cannot be undone.'),
+    ok: tr('Delete'),
     danger: true,
   );
-  if (sure && context.mounted) await _change(context, 'Could not delete "${f.name}"', (api) => api.delete(f));
+  if (sure && context.mounted) await _change(context, tr('Could not delete "{}"', [f.name]), (api) => api.delete(f));
 }
 
 enum FileAction { open, download, rename, locate, delete }
 
 /// [locate] adds "Show in folder", for lists from everywhere.
 List<Choice<FileAction>> actionsFor(FileItem f, {required bool locate}) => [
-  const Choice(FileAction.open, 'Open', icon: Ph.arrowSquareOut),
-  if (!f.isFolder) const Choice(FileAction.download, 'Download', icon: Ph.downloadSimple),
-  const Choice(FileAction.rename, 'Rename', icon: Ph.pencilSimple),
-  if (locate) const Choice(FileAction.locate, 'Show in folder', icon: Ph.folderOpen),
-  const Choice(FileAction.delete, 'Delete', icon: Ph.trash, danger: true),
+  Choice(FileAction.open, tr('Open'), icon: Ph.arrowSquareOut),
+  if (!f.isFolder) Choice(FileAction.download, tr('Download'), icon: Ph.downloadSimple),
+  Choice(FileAction.rename, tr('Rename'), icon: Ph.pencilSimple),
+  if (locate) Choice(FileAction.locate, tr('Show in folder'), icon: Ph.folderOpen),
+  Choice(FileAction.delete, tr('Delete'), icon: Ph.trash, danger: true),
 ];
 
 Future<void> runAction(BuildContext context, FileAction action, FileItem f, {required VoidCallback open}) async {
