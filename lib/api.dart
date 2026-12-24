@@ -3,15 +3,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'files.dart';
+import 'words.dart';
 
 // Everything the app knows about the storage API (lumbung-api) is in this file.
 
 class ApiError implements Exception {
-  const ApiError(this.status, this.message);
+  const ApiError(this.status, this._text);
 
   /// HTTP status, or 0 when the server could not be reached.
   final int status;
-  final String message;
+  final String _text;
+  String get message => tr(_text, [status]);
 
   /// Answers from Cloudflare or a proxy when the server behind it is off or hangs, and 0.
   static const _down = {0, 502, 503, 504, 520, 521, 522, 523, 524, 530};
@@ -91,7 +93,7 @@ class Api {
     try {
       message = (jsonDecode(text) as Map)['error'] as String?;
     } catch (_) {} // not from the API
-    final e = ApiError(res.statusCode, message ?? 'Server error (${res.statusCode})');
+    final e = ApiError(res.statusCode, res.statusCode == 409 ? 'This name is already taken' : message ?? 'Server error ({})');
     throw message == null && e.isDown ? ApiError(res.statusCode, 'The server is not answering') : e;
   }
 
@@ -172,7 +174,6 @@ class Api {
 
   /// Big folders take a while.
   Future<void> delete(FileItem f) => _send('DELETE', url('delete', {'storage': f.storage, 'path': f.path}), timeout: const Duration(seconds: 100));
-  Future<void> logout() => _send('POST', url('logout'), body: const {}, timeout: const Duration(seconds: 5));
 
   // --- Files
 
